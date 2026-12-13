@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"encoding/json"
+	"log/slog"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -15,6 +17,18 @@ type WebhooksHandler struct {
 
 func NewWebhooksHandler(ws webhook.Service) *WebhooksHandler {
 	return &WebhooksHandler{ws: ws}
+}
+
+// emit queues an event for the organization's webhooks. The change it reports
+// is already committed, so a failure is logged and not returned to the caller.
+func emit(ws webhook.Service, orgID, event string, data json.RawMessage) {
+	payload, err := json.Marshal(gin.H{"type": event, "org_id": orgID, "data": data})
+	if err == nil {
+		err = ws.Dispatch(orgID, event, payload)
+	}
+	if err != nil {
+		slog.Error("webhook: queue event", "event", event, "org_id", orgID, "error", err)
+	}
 }
 
 type createEndpointIn struct {

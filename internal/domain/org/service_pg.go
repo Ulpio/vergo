@@ -116,10 +116,17 @@ func (s *pgService) UpdateMember(orgID, userID, role string) error {
 }
 
 func (s *pgService) RemoveMember(orgID, userID string) error {
-	return s.q.DeleteMember(context.Background(), repo.DeleteMemberParams{
+	res, err := s.q.DeleteMember(context.Background(), repo.DeleteMemberParams{
 		OrgID:  orgID,
 		UserID: userID,
 	})
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
 }
 
 func (s *pgService) IsMember(orgID, userID string) (bool, string, error) {

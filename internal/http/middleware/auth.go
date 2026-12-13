@@ -42,7 +42,7 @@ func AuthWithAPIKeys(cfg config.Config, keySvc apikey.Service) gin.HandlerFunc {
 				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid_api_key"})
 				return
 			}
-			c.Set(ctxUserID, result.KeyID)
+			c.Set(ctxUserID, result.CreatedBy)
 			c.Set(ctxOrgID, result.OrgID)
 			c.Set(ctxAPIKeyAuth, true)
 			c.Next()

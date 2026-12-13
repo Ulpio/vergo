@@ -49,10 +49,8 @@ func (s *service) CreateCheckoutSession(orgID, orgName, successURL, cancelURL, p
 	} else if errors.Is(err, sql.ErrNoRows) {
 		// Create new Stripe customer
 		c, err := customer.New(&stripe.CustomerParams{
-			Name: stripe.String(orgName),
-			Params: stripe.Params{
-				Metadata: map[string]string{"org_id": orgID},
-			},
+			Name:     stripe.String(orgName),
+			Metadata: map[string]string{"org_id": orgID},
 		})
 		if err != nil {
 			return "", fmt.Errorf("stripe customer: %w", err)

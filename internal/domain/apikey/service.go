@@ -30,8 +30,9 @@ type CreateResult struct {
 }
 
 type LookupResult struct {
-	KeyID string
-	OrgID string
+	KeyID     string
+	OrgID     string
+	CreatedBy string
 }
 
 type Service interface {
@@ -142,7 +143,7 @@ func (s *service) Validate(key string) (*LookupResult, error) {
 		_ = s.q.TouchAPIKeyLastUsed(context.Background(), row.ID)
 	}()
 
-	return &LookupResult{KeyID: row.ID, OrgID: row.OrgID}, nil
+	return &LookupResult{KeyID: row.ID, OrgID: row.OrgID, CreatedBy: row.CreatedBy}, nil
 }
 
 func generateKey() (string, error) {

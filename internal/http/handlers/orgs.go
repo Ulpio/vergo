@@ -9,16 +9,18 @@ import (
 
 	"github.com/Ulpio/vergo/internal/domain/audit"
 	"github.com/Ulpio/vergo/internal/domain/org"
+	"github.com/Ulpio/vergo/internal/domain/webhook"
 	"github.com/Ulpio/vergo/internal/http/middleware"
 )
 
 type OrgsHandler struct {
 	os org.Service
 	as audit.Service
+	ws webhook.Service
 }
 
-func NewOrgsHandler(os org.Service, as audit.Service) *OrgsHandler {
-	return &OrgsHandler{os: os, as: as}
+func NewOrgsHandler(os org.Service, as audit.Service, ws webhook.Service) *OrgsHandler {
+	return &OrgsHandler{os: os, as: as, ws: ws}
 }
 
 type createOrgIn struct {
@@ -75,6 +77,15 @@ func (h *OrgsHandler) Create(c *gin.Context) {
 // @Router /orgs/{id} [get]
 func (h *OrgsHandler) Get(c *gin.Context) {
 	id := c.Param("id")
+	uid, _ := middleware.UserID(c)
+	// 404 for outsiders too, so the endpoint does not reveal which IDs exist.
+	if ok, _, err := h.os.IsMember(id, uid); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "membership_check_failed"})
+		return
+	} else if !ok {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not_found"})
+		return
+	}
 	o, err := h.os.Get(id)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "not_found"})
@@ -85,7 +96,38 @@ func (h *OrgsHandler) Get(c *gin.Context) {
 
 type memberIn struct {
 	UserID string `json:"user_id" binding:"required"`
-	Role   string `json:"role" binding:"required"` // owner|admin|member
+	Role   string `json:"role" binding:"required,oneof=owner admin member"`
+}
+
+// allowOwnerChange guards the owner role. Only an owner may grant it or touch
+// someone who has it, and the organization's own owner cannot be demoted or
+// removed. newRole is empty when the member is being removed.
+func (h *OrgsHandler) allowOwnerChange(c *gin.Context, orgID, userID, newRole string) bool {
+	_, current, err := h.os.IsMember(orgID, userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "membership_check_failed"})
+		return false
+	}
+	if current != "owner" && newRole != "owner" {
+		return true
+	}
+	if middleware.Role(c) != "owner" {
+		c.JSON(http.StatusForbidden, gin.H{"error": "owner_required"})
+		return false
+	}
+	if newRole == "owner" {
+		return true
+	}
+	o, err := h.os.Get(orgID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "membership_check_failed"})
+		return false
+	}
+	if o.OwnerUser == userID {
+		c.JSON(http.StatusConflict, gin.H{"error": "organization_owner"})
+		return false
+	}
+	return true
 }
 
 // AddMember adds a user to an organization.
@@ -111,6 +153,9 @@ func (h *OrgsHandler) AddMember(c *gin.Context) {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "invalid_payload"})
 		return
 	}
+	if !h.allowOwnerChange(c, orgID, in.UserID, in.Role) {
+		return
+	}
 	if err := h.os.AddMember(orgID, in.UserID, in.Role); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "add_failed"})
 		return
@@ -123,6 +168,7 @@ func (h *OrgsHandler) AddMember(c *gin.Context) {
 		Metadata: audit.Metadata{After: after},
 	})
 
+	emit(h.ws, orgID, "member.added", after)
 	c.Status(http.StatusNoContent)
 }
 
@@ -144,13 +190,16 @@ func (h *OrgsHandler) AddMember(c *gin.Context) {
 // @Router /orgs/{id}/members/{userId} [patch]
 func (h *OrgsHandler) UpdateMember(c *gin.Context) {
 	orgID := c.Param("id")
-	userID := c.Param("userID")
+	userID := c.Param("userId")
 	actorID, _ := middleware.UserID(c)
 	var in struct {
-		Role string `json:"role" binding:"required"`
+		Role string `json:"role" binding:"required,oneof=owner admin member"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "invalid_payload"})
+		return
+	}
+	if !h.allowOwnerChange(c, orgID, userID, in.Role) {
 		return
 	}
 	if err := h.os.UpdateMember(orgID, userID, in.Role); err != nil {
@@ -165,6 +214,7 @@ func (h *OrgsHandler) UpdateMember(c *gin.Context) {
 		Metadata: audit.Metadata{After: after},
 	})
 
+	emit(h.ws, orgID, "member.updated", after)
 	c.Status(http.StatusNoContent)
 }
 
@@ -183,9 +233,12 @@ func (h *OrgsHandler) UpdateMember(c *gin.Context) {
 // @Router /orgs/{id}/members/{userId} [delete]
 func (h *OrgsHandler) RemoveMember(c *gin.Context) {
 	orgID := c.Param("id")
-	userID := c.Param("userID")
+	userID := c.Param("userId")
 	actorID, _ := middleware.UserID(c)
 
+	if !h.allowOwnerChange(c, orgID, userID, "") {
+		return
+	}
 	if err := h.os.RemoveMember(orgID, userID); err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "failed_remove_member", "detail": err.Error()})
 		return
@@ -198,6 +251,7 @@ func (h *OrgsHandler) RemoveMember(c *gin.Context) {
 		Metadata: audit.Metadata{Before: before},
 	})
 
+	emit(h.ws, orgID, "member.removed", before)
 	c.Status(http.StatusNoContent)
 }
 

@@ -26,6 +26,8 @@ type Endpoint struct {
 	Active    bool      `json:"active"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+	// Secret signs deliveries. It is returned only when the endpoint is created.
+	Secret string `json:"secret,omitempty"`
 }
 
 type Service interface {
@@ -72,6 +74,7 @@ func (s *service) CreateEndpoint(orgID, url string, events []string) (Endpoint, 
 		Active:    row.Active,
 		CreatedAt: row.CreatedAt,
 		UpdatedAt: row.UpdatedAt,
+		Secret:    secret,
 	}, nil
 }
 
@@ -107,8 +110,8 @@ func (s *service) UpdateEndpoint(orgID, id, url string, events []string, active 
 
 func (s *service) Dispatch(orgID, event string, payload json.RawMessage) error {
 	endpoints, err := s.q.GetActiveEndpointsForEvent(context.Background(), repo.GetActiveEndpointsForEventParams{
-		OrgID:  orgID,
-		Events: []string{event},
+		OrgID: orgID,
+		Event: event,
 	})
 	if err != nil {
 		return err

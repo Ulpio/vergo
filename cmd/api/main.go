@@ -138,7 +138,7 @@ func main() {
 			c.JSON(http.StatusOK, gin.H{"pong": true})
 		})
 
-		router.Register(api)
+		router.Register(api, cfg, database)
 	}
 
 	// Prometheus metrics server (separate port for scraping)

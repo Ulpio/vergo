@@ -42,8 +42,12 @@ func TestPGService_CreateProject(t *testing.T) {
 func TestPGService_ListProjects(t *testing.T) {
 	svc, orgID, userID := setup(t)
 
-	svc.Create(orgID, "Proj A", "desc", userID)
-	svc.Create(orgID, "Proj B", "desc", userID)
+	if _, err := svc.Create(orgID, "Proj A", "desc", userID); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if _, err := svc.Create(orgID, "Proj B", "desc", userID); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
 
 	list, err := svc.List(orgID)
 	if err != nil {

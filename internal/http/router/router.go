@@ -1,6 +1,8 @@
 package router
 
 import (
+	"database/sql"
+
 	"github.com/gin-gonic/gin"
 
 	"github.com/Ulpio/vergo/internal/auth"
@@ -16,21 +18,12 @@ import (
 	"github.com/Ulpio/vergo/internal/http/handlers"
 	"github.com/Ulpio/vergo/internal/http/middleware"
 	"github.com/Ulpio/vergo/internal/pkg/config"
-	"github.com/Ulpio/vergo/internal/pkg/db"
 	"github.com/Ulpio/vergo/internal/repo"
 	s3store "github.com/Ulpio/vergo/internal/storage/s3"
 )
 
-// Register registra todas as rotas v1.
-func Register(v1 *gin.RouterGroup) {
-	cfg := config.Load()
-
-	// DB
-	sqlDB, err := db.Open(cfg)
-	if err != nil {
-		panic(err)
-	}
-
+// Register registra todas as rotas v1 usando a conexão recebida.
+func Register(v1 *gin.RouterGroup, cfg config.Config, sqlDB *sql.DB) {
 	// Repo (sqlc generated queries)
 	queries := repo.New(sqlDB)
 
@@ -49,8 +42,8 @@ func Register(v1 *gin.RouterGroup) {
 
 	// Handler
 	authH := handlers.NewAuthHandler(cfg, userSvc, rfStore, resetStore)
-	orgH := handlers.NewOrgsHandler(orgSvc, auditSvc)
-	projH := handlers.NewProjectsHandler(projSvc, auditSvc)
+	orgH := handlers.NewOrgsHandler(orgSvc, auditSvc, whSvc)
+	projH := handlers.NewProjectsHandler(projSvc, auditSvc, whSvc)
 	meH := handlers.NewMeHandler(userSvc, orgSvc)
 	auditH := handlers.NewAuditHandler(auditSvc)
 	ctxH := handlers.NewContextHandler(ctxSvc, orgSvc)
@@ -100,15 +93,16 @@ func Register(v1 *gin.RouterGroup) {
 	protected.Use(middleware.AuthWithAPIKeys(cfg, keySvc), middleware.Tenant(orgSvc, ctxSvc))
 	{
 		// Orgs (rotas sensíveis com RBAC)
-		orgs := protected.Group("/orgs")
+		// (o :id da rota precisa ser a org em que o papel foi verificado)
+		orgs := protected.Group("/orgs/:id", middleware.MatchOrgParam("id"))
 		{
 			// gestão de membros: admin ou owner
-			orgs.POST("/:id/members", middleware.RequireRole("admin"), orgH.AddMember)
-			orgs.PATCH("/:id/members/:userId", middleware.RequireRole("admin"), orgH.UpdateMember)
-			orgs.DELETE("/:id/members/:userId", middleware.RequireRole("admin"), orgH.RemoveMember)
+			orgs.POST("/members", middleware.RequireRole("admin"), orgH.AddMember)
+			orgs.PATCH("/members/:userId", middleware.RequireRole("admin"), orgH.UpdateMember)
+			orgs.DELETE("/members/:userId", middleware.RequireRole("admin"), orgH.RemoveMember)
 
 			// excluir org: somente owner
-			orgs.DELETE("/:id", middleware.RequireRole("owner"), orgH.Delete)
+			orgs.DELETE("", middleware.RequireRole("owner"), orgH.Delete)
 		}
 
 		// Projects (qualquer member+ pode criar/editar)

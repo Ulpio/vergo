@@ -2318,7 +2318,7 @@ const docTemplate = `{
                 "org_id": {
                     "type": "string"
                 },
-                "updated_by": {
+                "updated_at": {
                     "type": "string"
                 }
             }
@@ -2342,6 +2342,10 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "org_id": {
+                    "type": "string"
+                },
+                "secret": {
+                    "description": "Secret signs deliveries. It is returned only when the endpoint is created.",
                     "type": "string"
                 },
                 "updated_at": {
@@ -2473,6 +2477,10 @@ const docTemplate = `{
                     "additionalProperties": {
                         "type": "string"
                     }
+                },
+                "key": {
+                    "type": "string",
+                    "example": "org/{org_id}/users/{user_id}/report.pdf"
                 },
                 "method": {
                     "type": "string",
@@ -2630,8 +2638,12 @@ const docTemplate = `{
             ],
             "properties": {
                 "role": {
-                    "description": "owner|admin|member",
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "owner",
+                        "admin",
+                        "member"
+                    ]
                 },
                 "user_id": {
                     "type": "string"

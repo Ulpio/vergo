@@ -256,12 +256,16 @@ func (h *AuthHandler) ForgotPassword(c *gin.Context) {
 		return
 	}
 
-	// In production, send via email. For now, log to console.
-	slog.Info("password reset token generated",
-		"email", in.Email,
-		"token", token,
-		"reset_url", "/auth/reset-password?token="+token,
-	)
+	// The token is a credential: it goes to the log only in local development.
+	// Wire an email sender here before offering password reset to real users.
+	if h.cfg.AppEnv == "dev" {
+		slog.Info("password reset token generated",
+			"email", in.Email,
+			"reset_url", "/auth/reset-password?token="+token,
+		)
+	} else {
+		slog.Warn("password reset requested, but no email sender is configured", "user_id", u.ID)
+	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "if the email exists, a reset link was sent"})
 }

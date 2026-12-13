@@ -101,7 +101,7 @@ definitions:
         type: string
       org_id:
         type: string
-      updated_by:
+      updated_at:
         type: string
     type: object
   github_com_Ulpio_vergo_internal_domain_webhook.Endpoint:
@@ -117,6 +117,10 @@ definitions:
       id:
         type: string
       org_id:
+        type: string
+      secret:
+        description: Secret signs deliveries. It is returned only when the endpoint
+          is created.
         type: string
       updated_at:
         type: string
@@ -209,6 +213,9 @@ definitions:
         additionalProperties:
           type: string
         type: object
+      key:
+        example: org/{org_id}/users/{user_id}/report.pdf
+        type: string
       method:
         example: PUT
         type: string
@@ -311,7 +318,10 @@ definitions:
   internal_http_handlers.memberIn:
     properties:
       role:
-        description: owner|admin|member
+        enum:
+        - owner
+        - admin
+        - member
         type: string
       user_id:
         type: string
