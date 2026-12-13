@@ -22,7 +22,7 @@ WHERE id = $1 AND org_id = $2;
 -- name: GetActiveEndpointsForEvent :many
 SELECT id, org_id, url, secret, events
 FROM webhook_endpoints
-WHERE org_id = $1 AND active AND $2 = ANY(events);
+WHERE org_id = $1 AND active AND sqlc.arg(event)::TEXT = ANY(events);
 
 -- name: InsertDelivery :one
 INSERT INTO webhook_deliveries (endpoint_id, event, payload, next_retry)

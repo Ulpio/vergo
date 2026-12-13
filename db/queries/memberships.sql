@@ -8,7 +8,7 @@ UPDATE memberships
 SET role = $3
 WHERE org_id = $1 AND user_id = $2;
 
--- name: DeleteMember :exec
+-- name: DeleteMember :execresult
 DELETE FROM memberships
 WHERE org_id = $1 AND user_id = $2;
 
