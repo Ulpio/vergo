@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 	"time"
 
@@ -37,6 +38,7 @@ type createKeyIn struct {
 // @Param body body createKeyIn true "Key name and optional expiration"
 // @Success 201 {object} apikey.CreateResult
 // @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
 // @Failure 422 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
 // @Router /api-keys [post]
@@ -76,6 +78,7 @@ func (h *APIKeysHandler) Create(c *gin.Context) {
 // @Param X-Org-ID header string true "Organization ID"
 // @Success 200 {array} apikey.APIKey
 // @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
 // @Router /api-keys [get]
 func (h *APIKeysHandler) List(c *gin.Context) {
@@ -97,6 +100,8 @@ func (h *APIKeysHandler) List(c *gin.Context) {
 // @Param id path string true "API Key ID"
 // @Success 204
 // @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
 // @Router /api-keys/{id} [delete]
 func (h *APIKeysHandler) Revoke(c *gin.Context) {
@@ -104,7 +109,13 @@ func (h *APIKeysHandler) Revoke(c *gin.Context) {
 	orgID, _ := middleware.OrgID(c)
 	keyID := c.Param("id")
 
-	if err := h.ks.Revoke(orgID, keyID); err != nil {
+	role := middleware.Role(c)
+	err := h.ks.Revoke(orgID, keyID, uid, role == "admin" || role == "owner")
+	if errors.Is(err, apikey.ErrNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not_found"})
+		return
+	}
+	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "revoke_failed"})
 		return
 	}

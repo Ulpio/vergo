@@ -160,7 +160,7 @@ func main() {
 	}
 
 	// Webhook dispatcher (background goroutine)
-	whDispatcher := webhook.NewDispatcher(repo.New(database))
+	whDispatcher := webhook.NewDispatcher(repo.New(database), cfg.WebhookAllowPrivate)
 	whTicker := time.NewTicker(30 * time.Second)
 	go func() {
 		for range whTicker.C {

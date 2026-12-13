@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 
@@ -46,6 +47,7 @@ type createEndpointIn struct {
 // @Param body body createEndpointIn true "Endpoint URL and events"
 // @Success 201 {object} webhook.Endpoint
 // @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
 // @Failure 422 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
 // @Router /webhooks/endpoints [post]
@@ -59,6 +61,10 @@ func (h *WebhooksHandler) CreateEndpoint(c *gin.Context) {
 	}
 
 	ep, err := h.ws.CreateEndpoint(orgID, in.URL, in.Events)
+	if errors.Is(err, webhook.ErrInvalidURL) {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "invalid_url"})
+		return
+	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "create_failed"})
 		return
@@ -74,6 +80,7 @@ func (h *WebhooksHandler) CreateEndpoint(c *gin.Context) {
 // @Param X-Org-ID header string true "Organization ID"
 // @Success 200 {array} webhook.Endpoint
 // @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
 // @Router /webhooks/endpoints [get]
 func (h *WebhooksHandler) ListEndpoints(c *gin.Context) {
@@ -104,6 +111,7 @@ type updateEndpointIn struct {
 // @Param body body updateEndpointIn true "Updated endpoint config"
 // @Success 204
 // @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
 // @Failure 422 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
 // @Router /webhooks/endpoints/{id} [patch]
@@ -117,7 +125,12 @@ func (h *WebhooksHandler) UpdateEndpoint(c *gin.Context) {
 		return
 	}
 
-	if err := h.ws.UpdateEndpoint(orgID, id, in.URL, in.Events, in.Active); err != nil {
+	err := h.ws.UpdateEndpoint(orgID, id, in.URL, in.Events, in.Active)
+	if errors.Is(err, webhook.ErrInvalidURL) {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "invalid_url"})
+		return
+	}
+	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "update_failed"})
 		return
 	}
@@ -133,7 +146,8 @@ func (h *WebhooksHandler) UpdateEndpoint(c *gin.Context) {
 // @Param endpoint_id query string true "Endpoint ID to test"
 // @Success 200 {object} map[string]string
 // @Failure 401 {object} ErrorResponse
-// @Failure 500 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
+// @Failure 502 {object} ErrorResponse
 // @Router /webhooks/test [post]
 func (h *WebhooksHandler) Test(c *gin.Context) {
 	orgID, _ := middleware.OrgID(c)
@@ -144,7 +158,8 @@ func (h *WebhooksHandler) Test(c *gin.Context) {
 	}
 
 	if err := h.ws.TestEndpoint(orgID, epID); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "test_failed", "detail": err.Error()})
+		slog.Warn("webhook: test delivery", "endpoint", epID, "org_id", orgID, "error", err)
+		c.JSON(http.StatusBadGateway, gin.H{"error": "delivery_failed"})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "delivered"})

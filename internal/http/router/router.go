@@ -37,7 +37,7 @@ func Register(v1 *gin.RouterGroup, cfg config.Config, sqlDB *sql.DB) {
 	ctxSvc := userctx.NewPostgresService(sqlDB, queries)
 	fileSvc := file.NewPostgresService(sqlDB, queries)
 	keySvc := apikey.NewService(queries)
-	whSvc := webhook.NewService(queries)
+	whSvc := webhook.NewService(queries, cfg.WebhookAllowPrivate)
 	billSvc := billing.NewService(queries, cfg.StripeSecretKey)
 
 	// Handler
@@ -119,7 +119,7 @@ func Register(v1 *gin.RouterGroup, cfg config.Config, sqlDB *sql.DB) {
 		protected.GET("/audit", middleware.RequireRole("admin"), auditH.List)
 
 		// API Keys
-		keys := protected.Group("/api-keys")
+		keys := protected.Group("/api-keys", middleware.RequireSession())
 		{
 			keys.POST("", keyH.Create)
 			keys.GET("", keyH.List)
@@ -127,7 +127,7 @@ func Register(v1 *gin.RouterGroup, cfg config.Config, sqlDB *sql.DB) {
 		}
 
 		// Webhooks
-		wh := protected.Group("/webhooks")
+		wh := protected.Group("/webhooks", middleware.RequireRole("admin"))
 		{
 			wh.POST("/endpoints", whH.CreateEndpoint)
 			wh.GET("/endpoints", whH.ListEndpoints)

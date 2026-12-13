@@ -421,6 +421,10 @@ paths:
           description: Unauthorized
           schema:
             $ref: '#/definitions/internal_http_handlers.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_http_handlers.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -456,6 +460,10 @@ paths:
           description: Unauthorized
           schema:
             $ref: '#/definitions/internal_http_handlers.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_http_handlers.ErrorResponse'
         "422":
           description: Unprocessable Entity
           schema:
@@ -487,6 +495,14 @@ paths:
           description: No Content
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_http_handlers.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_http_handlers.ErrorResponse'
+        "404":
+          description: Not Found
           schema:
             $ref: '#/definitions/internal_http_handlers.ErrorResponse'
         "500":
@@ -1644,6 +1660,10 @@ paths:
           description: Unauthorized
           schema:
             $ref: '#/definitions/internal_http_handlers.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_http_handlers.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -1677,6 +1697,10 @@ paths:
             $ref: '#/definitions/github_com_Ulpio_vergo_internal_domain_webhook.Endpoint'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_http_handlers.ErrorResponse'
+        "403":
+          description: Forbidden
           schema:
             $ref: '#/definitions/internal_http_handlers.ErrorResponse'
         "422":
@@ -1722,6 +1746,10 @@ paths:
           description: Unauthorized
           schema:
             $ref: '#/definitions/internal_http_handlers.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_http_handlers.ErrorResponse'
         "422":
           description: Unprocessable Entity
           schema:
@@ -1761,8 +1789,12 @@ paths:
           description: Unauthorized
           schema:
             $ref: '#/definitions/internal_http_handlers.ErrorResponse'
-        "500":
-          description: Internal Server Error
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_http_handlers.ErrorResponse'
+        "502":
+          description: Bad Gateway
           schema:
             $ref: '#/definitions/internal_http_handlers.ErrorResponse'
       security:

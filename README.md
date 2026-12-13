@@ -175,9 +175,9 @@ Full interactive docs available at `/swagger/index.html` when running locally.
 | DELETE | `/v1/orgs/:id` | owner | Delete organization |
 | CRUD | `/v1/projects*` | member | Project management |
 | GET | `/v1/audit` | admin | Filterable audit log |
-| CRUD | `/v1/api-keys*` | member | API key management |
-| CRUD | `/v1/webhooks/endpoints*` | member | Webhook configuration |
-| POST | `/v1/webhooks/test` | member | Test webhook delivery |
+| CRUD | `/v1/api-keys*` | member (JWT only) | API key management. Members revoke their own keys, admins any |
+| CRUD | `/v1/webhooks/endpoints*` | admin | Webhook configuration |
+| POST | `/v1/webhooks/test` | admin | Test webhook delivery |
 | POST | `/v1/billing/checkout-session` | member | Start Stripe checkout |
 | GET | `/v1/billing/subscription` | member | Current subscription |
 | GET | `/v1/billing/usage` | member | Usage vs plan limits |
@@ -257,10 +257,10 @@ make migrate-create NAME=xyz  # Create new migration
 
 ## Before you go live
 
-- **Email**: password reset issues tokens but has no sender. Outside `APP_ENV=dev` the token is not logged, so wire one in `ForgotPassword`.
+- **Email**: password reset issues tokens but has no sender. Tokens are logged only with `LOG_RESET_TOKENS=true`, so wire a sender in `ForgotPassword`.
 - **Secrets**: set `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET`; the defaults are for development.
 - **Plan limits**: `/v1/billing/usage` reports them, but nothing enforces them yet. Use `RequirePlan` or check them in your handlers.
-- **Webhook URLs**: members choose the destination. Restrict outbound traffic to private addresses in your network.
+- **Webhooks**: deliveries go only to public addresses over https. Keep `WEBHOOK_ALLOW_PRIVATE` off outside local development.
 
 ---
 

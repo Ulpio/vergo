@@ -256,9 +256,9 @@ func (h *AuthHandler) ForgotPassword(c *gin.Context) {
 		return
 	}
 
-	// The token is a credential: it goes to the log only in local development.
+	// The token is a credential: it goes to the log only when explicitly enabled.
 	// Wire an email sender here before offering password reset to real users.
-	if h.cfg.AppEnv == "dev" {
+	if h.cfg.LogResetTokens {
 		slog.Info("password reset token generated",
 			"email", in.Email,
 			"reset_url", "/auth/reset-password?token="+token,

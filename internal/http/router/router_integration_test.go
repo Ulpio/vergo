@@ -34,7 +34,7 @@ type api struct {
 
 type account struct{ id, email, token, org string }
 
-func newAPI(t *testing.T, env string) *api {
+func newAPI(t *testing.T, env string, opts ...func(*config.Config)) *api {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	db := testutil.PGContainer(t)
@@ -43,6 +43,9 @@ func newAPI(t *testing.T, env string) *api {
 		JWTAccessTTLMinutes: 5, JWTRefreshTTLDays: 1,
 		S3Region: "us-east-1", S3Bucket: "vergo-test", S3Endpoint: "http://s3.test",
 		S3ForcePathStyle: true, S3AccessKeyID: "k", S3SecretAccessKey: "s",
+	}
+	for _, o := range opts {
+		o(&cfg)
 	}
 	e := gin.New()
 	router.Register(e.Group("/v1"), cfg, db)
@@ -186,8 +189,57 @@ func TestAPIKeyAuthenticatesWithinItsOrg(t *testing.T) {
 	a.expect(403, "GET", "/projects", key, "", nil)
 }
 
-func TestWebhookIsDispatchedAndSigned(t *testing.T) {
+func TestAPIKeyManagementNeedsASession(t *testing.T) {
 	a := newAPI(t, "test")
+	owner, dev, peer := a.owner("owner@test.com"), a.signup("dev@test.com"), a.signup("peer@test.com")
+	a.addMember(owner, dev, "member")
+	a.addMember(owner, peer, "member")
+	create := func(u account) (string, string) {
+		out := a.expect(201, "POST", "/api-keys", u.token, owner.org, gin.H{"name": "k"})
+		return out["id"].(string), out["key"].(string)
+	}
+	id, key := create(dev)
+	ownerID, _ := create(owner)
+
+	// A leaked key must not be able to mint a replacement for itself.
+	a.expect(403, "POST", "/api-keys", key, "", gin.H{"name": "again"})
+	a.expect(403, "GET", "/api-keys", key, "", nil)
+	a.expect(403, "DELETE", "/api-keys/"+id, key, "", nil)
+
+	a.expect(404, "DELETE", "/api-keys/"+id, peer.token, owner.org, nil)
+	a.expect(404, "DELETE", "/api-keys/"+ownerID, dev.token, owner.org, nil)
+	a.expect(204, "DELETE", "/api-keys/"+id, dev.token, owner.org, nil)
+	id, _ = create(dev)
+	a.expect(204, "DELETE", "/api-keys/"+id, owner.token, owner.org, nil)
+}
+
+func TestWebhookDestinationsAreRestricted(t *testing.T) {
+	a := newAPI(t, "test")
+	owner, dev := a.owner("owner@test.com"), a.signup("dev@test.com")
+	a.addMember(owner, dev, "member")
+	ep := func(url string) gin.H { return gin.H{"url": url, "events": []string{"member.added"}} }
+
+	a.expect(403, "POST", "/webhooks/endpoints", dev.token, owner.org, ep("https://example.com/hook"))
+	for _, url := range []string{
+		"http://example.com/hook", "ftp://example.com", "not a url", "https://user:pw@example.com",
+		"https://127.0.0.1/x", "https://169.254.169.254/latest/meta-data", "https://10.0.0.5", "https://[::1]/x",
+	} {
+		a.expect(422, "POST", "/webhooks/endpoints", owner.token, owner.org, ep(url))
+	}
+	id := a.expect(201, "POST", "/webhooks/endpoints", owner.token, owner.org, ep("https://example.com/hook"))["id"].(string)
+	a.expect(422, "PATCH", "/webhooks/endpoints/"+id, owner.token, owner.org, ep("https://127.0.0.1/x"))
+
+	// A public-looking name that resolves to loopback is caught on connect,
+	// and the caller learns nothing about the target.
+	local := a.expect(201, "POST", "/webhooks/endpoints", owner.token, owner.org, ep("https://localhost:1/x"))["id"].(string)
+	out := a.expect(502, "POST", "/webhooks/test?endpoint_id="+local, owner.token, owner.org, nil)
+	if _, leaked := out["detail"]; leaked {
+		t.Errorf("response exposes connection details: %v", out)
+	}
+}
+
+func TestWebhookIsDispatchedAndSigned(t *testing.T) {
+	a := newAPI(t, "test", func(c *config.Config) { c.WebhookAllowPrivate = true })
 	owner := a.owner("owner@test.com")
 
 	type call struct{ event, sig, body string }
@@ -207,7 +259,7 @@ func TestWebhookIsDispatchedAndSigned(t *testing.T) {
 
 	p := a.expect(201, "POST", "/projects", owner.token, owner.org, gin.H{"name": "hooked"})
 	a.expect(204, "DELETE", "/projects/"+p["id"].(string), owner.token, owner.org, nil) // not subscribed
-	webhook.NewDispatcher(repo.New(a.db)).ProcessPending()
+	webhook.NewDispatcher(repo.New(a.db), true).ProcessPending()
 
 	if len(calls) != 1 {
 		t.Fatalf("got %d deliveries, want 1", len(calls))
@@ -246,7 +298,7 @@ func TestStorageIsScopedToOrg(t *testing.T) {
 }
 
 func TestPasswordReset(t *testing.T) {
-	a := newAPI(t, "production")
+	a := newAPI(t, "dev")
 	u := a.signup("user@test.com")
 
 	var logs bytes.Buffer
@@ -260,7 +312,7 @@ func TestPasswordReset(t *testing.T) {
 		t.Errorf("stored tokens = %d, err = %v", n, err)
 	}
 	if strings.Contains(logs.String(), "reset-password?token=") {
-		t.Error("the reset token was written to the logs outside dev")
+		t.Error("the reset token was written to the logs without LOG_RESET_TOKENS")
 	}
 
 	token, err := auth.NewResetStore(repo.New(a.db)).CreateResetToken(u.id)
