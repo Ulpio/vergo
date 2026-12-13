@@ -51,6 +51,10 @@ type Config struct {
 	// Stripe
 	StripeSecretKey    string
 	StripeWebhookSecret string
+
+	// Local development only: both weaken security and default to off.
+	WebhookAllowPrivate bool // deliver webhooks over http and to private addresses
+	LogResetTokens      bool // write password reset links to the log
 }
 
 func getenv(key, def string) string {
@@ -136,5 +140,8 @@ func Load() Config {
 		// Stripe
 		StripeSecretKey:    getenv("STRIPE_SECRET_KEY", ""),
 		StripeWebhookSecret: getenv("STRIPE_WEBHOOK_SECRET", ""),
+
+		WebhookAllowPrivate: getbool("WEBHOOK_ALLOW_PRIVATE", false),
+		LogResetTokens:      getbool("LOG_RESET_TOKENS", false),
 	}
 }

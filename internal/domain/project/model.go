@@ -9,5 +9,5 @@ type Project struct {
 	Description string    `json:"description,omitempty"`
 	CreatedBy   string    `json:"created_by"`
 	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_by"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }

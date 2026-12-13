@@ -13,6 +13,8 @@ import (
 	"github.com/Ulpio/vergo/internal/repo"
 )
 
+var ErrNotFound = errors.New("api key not found")
+
 type APIKey struct {
 	ID         string     `json:"id"`
 	OrgID      string     `json:"org_id"`
@@ -30,14 +32,16 @@ type CreateResult struct {
 }
 
 type LookupResult struct {
-	KeyID string
-	OrgID string
+	KeyID     string
+	OrgID     string
+	CreatedBy string
 }
 
 type Service interface {
 	Create(orgID, userID, name string, expiresAt *time.Time) (CreateResult, error)
 	List(orgID string) ([]APIKey, error)
-	Revoke(orgID, keyID string) error
+	// Revoke disables a key created by userID, or by anyone if anyCreator is set.
+	Revoke(orgID, keyID, userID string, anyCreator bool) error
 	Validate(key string) (*LookupResult, error)
 }
 
@@ -116,11 +120,20 @@ func (s *service) List(orgID string) ([]APIKey, error) {
 	return out, nil
 }
 
-func (s *service) Revoke(orgID, keyID string) error {
-	return s.q.RevokeAPIKey(context.Background(), repo.RevokeAPIKeyParams{
-		ID:    keyID,
-		OrgID: orgID,
+func (s *service) Revoke(orgID, keyID, userID string, anyCreator bool) error {
+	res, err := s.q.RevokeAPIKey(context.Background(), repo.RevokeAPIKeyParams{
+		ID:         keyID,
+		OrgID:      orgID,
+		UserID:     userID,
+		AnyCreator: anyCreator,
 	})
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 func (s *service) Validate(key string) (*LookupResult, error) {
@@ -142,7 +155,7 @@ func (s *service) Validate(key string) (*LookupResult, error) {
 		_ = s.q.TouchAPIKeyLastUsed(context.Background(), row.ID)
 	}()
 
-	return &LookupResult{KeyID: row.ID, OrgID: row.OrgID}, nil
+	return &LookupResult{KeyID: row.ID, OrgID: row.OrgID, CreatedBy: row.CreatedBy}, nil
 }
 
 func generateKey() (string, error) {

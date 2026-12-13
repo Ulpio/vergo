@@ -26,6 +26,8 @@ type Endpoint struct {
 	Active    bool      `json:"active"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+	// Secret signs deliveries. It is returned only when the endpoint is created.
+	Secret string `json:"secret,omitempty"`
 }
 
 type Service interface {
@@ -37,18 +39,25 @@ type Service interface {
 }
 
 type service struct {
-	q      *repo.Queries
-	client *http.Client
+	q            *repo.Queries
+	client       *http.Client
+	allowPrivate bool
 }
 
-func NewService(q *repo.Queries) Service {
+// NewService builds the webhook service. allowPrivate permits http and private
+// addresses, for local development only.
+func NewService(q *repo.Queries, allowPrivate bool) Service {
 	return &service{
-		q:      q,
-		client: &http.Client{Timeout: 10 * time.Second},
+		q:            q,
+		client:       newClient(allowPrivate),
+		allowPrivate: allowPrivate,
 	}
 }
 
 func (s *service) CreateEndpoint(orgID, url string, events []string) (Endpoint, error) {
+	if err := validateURL(url, s.allowPrivate); err != nil {
+		return Endpoint{}, err
+	}
 	secret, err := generateSecret()
 	if err != nil {
 		return Endpoint{}, fmt.Errorf("generate secret: %w", err)
@@ -72,6 +81,7 @@ func (s *service) CreateEndpoint(orgID, url string, events []string) (Endpoint, 
 		Active:    row.Active,
 		CreatedAt: row.CreatedAt,
 		UpdatedAt: row.UpdatedAt,
+		Secret:    secret,
 	}, nil
 }
 
@@ -96,6 +106,9 @@ func (s *service) ListEndpoints(orgID string) ([]Endpoint, error) {
 }
 
 func (s *service) UpdateEndpoint(orgID, id, url string, events []string, active bool) error {
+	if err := validateURL(url, s.allowPrivate); err != nil {
+		return err
+	}
 	return s.q.UpdateWebhookEndpoint(context.Background(), repo.UpdateWebhookEndpointParams{
 		ID:     id,
 		OrgID:  orgID,
@@ -107,8 +120,8 @@ func (s *service) UpdateEndpoint(orgID, id, url string, events []string, active 
 
 func (s *service) Dispatch(orgID, event string, payload json.RawMessage) error {
 	endpoints, err := s.q.GetActiveEndpointsForEvent(context.Background(), repo.GetActiveEndpointsForEventParams{
-		OrgID:  orgID,
-		Events: []string{event},
+		OrgID: orgID,
+		Event: event,
 	})
 	if err != nil {
 		return err

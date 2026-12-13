@@ -54,6 +54,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/internal_http_handlers.ErrorResponse"
                         }
                     },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_http_handlers.ErrorResponse"
+                        }
+                    },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
@@ -109,6 +115,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/internal_http_handlers.ErrorResponse"
                         }
                     },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_http_handlers.ErrorResponse"
+                        }
+                    },
                     "422": {
                         "description": "Unprocessable Entity",
                         "schema": {
@@ -157,6 +169,18 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_http_handlers.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_http_handlers.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
                         "schema": {
                             "$ref": "#/definitions/internal_http_handlers.ErrorResponse"
                         }
@@ -1970,6 +1994,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/internal_http_handlers.ErrorResponse"
                         }
                     },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_http_handlers.ErrorResponse"
+                        }
+                    },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
@@ -2021,6 +2051,12 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_http_handlers.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/internal_http_handlers.ErrorResponse"
                         }
@@ -2092,6 +2128,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/internal_http_handlers.ErrorResponse"
                         }
                     },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_http_handlers.ErrorResponse"
+                        }
+                    },
                     "422": {
                         "description": "Unprocessable Entity",
                         "schema": {
@@ -2153,8 +2195,14 @@ const docTemplate = `{
                             "$ref": "#/definitions/internal_http_handlers.ErrorResponse"
                         }
                     },
-                    "500": {
-                        "description": "Internal Server Error",
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_http_handlers.ErrorResponse"
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
                         "schema": {
                             "$ref": "#/definitions/internal_http_handlers.ErrorResponse"
                         }
@@ -2318,7 +2366,7 @@ const docTemplate = `{
                 "org_id": {
                     "type": "string"
                 },
-                "updated_by": {
+                "updated_at": {
                     "type": "string"
                 }
             }
@@ -2342,6 +2390,10 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "org_id": {
+                    "type": "string"
+                },
+                "secret": {
+                    "description": "Secret signs deliveries. It is returned only when the endpoint is created.",
                     "type": "string"
                 },
                 "updated_at": {
@@ -2473,6 +2525,10 @@ const docTemplate = `{
                     "additionalProperties": {
                         "type": "string"
                     }
+                },
+                "key": {
+                    "type": "string",
+                    "example": "org/{org_id}/users/{user_id}/report.pdf"
                 },
                 "method": {
                     "type": "string",
@@ -2630,8 +2686,12 @@ const docTemplate = `{
             ],
             "properties": {
                 "role": {
-                    "description": "owner|admin|member",
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "owner",
+                        "admin",
+                        "member"
+                    ]
                 },
                 "user_id": {
                     "type": "string"

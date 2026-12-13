@@ -174,6 +174,11 @@ migrate -path ./db/migrations \
 0004_audit_logs.up.sql       - Logs de auditoria
 0005_user_contexts.up.sql    - Contextos de usuário
 0006_files.up.sql            - Arquivos/storage
+0007_audit_metadata.up.sql   - Metadados de auditoria
+0008_api_keys.up.sql         - API keys
+0009_webhooks.up.sql         - Webhooks e entregas
+0010_subscriptions.up.sql    - Assinaturas (Stripe)
+0011_password_resets.up.sql  - Tokens de redefinição de senha
 ```
 
 > **Nota:** As migrations seguem o formato `{número}_{descrição}.up.sql` conforme exigido pelo golang-migrate.

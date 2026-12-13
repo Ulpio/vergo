@@ -60,12 +60,12 @@ func (q *Queries) CreateWebhookEndpoint(ctx context.Context, arg CreateWebhookEn
 const getActiveEndpointsForEvent = `-- name: GetActiveEndpointsForEvent :many
 SELECT id, org_id, url, secret, events
 FROM webhook_endpoints
-WHERE org_id = $1 AND active AND $2 = ANY(events)
+WHERE org_id = $1 AND active AND $2::TEXT = ANY(events)
 `
 
 type GetActiveEndpointsForEventParams struct {
-	OrgID  string   `json:"org_id"`
-	Events []string `json:"events"`
+	OrgID string `json:"org_id"`
+	Event string `json:"event"`
 }
 
 type GetActiveEndpointsForEventRow struct {
@@ -77,7 +77,7 @@ type GetActiveEndpointsForEventRow struct {
 }
 
 func (q *Queries) GetActiveEndpointsForEvent(ctx context.Context, arg GetActiveEndpointsForEventParams) ([]GetActiveEndpointsForEventRow, error) {
-	rows, err := q.db.QueryContext(ctx, getActiveEndpointsForEvent, arg.OrgID, pq.Array(arg.Events))
+	rows, err := q.db.QueryContext(ctx, getActiveEndpointsForEvent, arg.OrgID, arg.Event)
 	if err != nil {
 		return nil, err
 	}

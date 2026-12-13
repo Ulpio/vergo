@@ -42,7 +42,7 @@ func AuthWithAPIKeys(cfg config.Config, keySvc apikey.Service) gin.HandlerFunc {
 				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid_api_key"})
 				return
 			}
-			c.Set(ctxUserID, result.KeyID)
+			c.Set(ctxUserID, result.CreatedBy)
 			c.Set(ctxOrgID, result.OrgID)
 			c.Set(ctxAPIKeyAuth, true)
 			c.Next()
@@ -56,6 +56,18 @@ func AuthWithAPIKeys(cfg config.Config, keySvc apikey.Service) gin.HandlerFunc {
 			return
 		}
 		c.Set(ctxUserID, claims.UserID)
+		c.Next()
+	}
+}
+
+// RequireSession rejects API keys, for routes that manage credentials: a leaked
+// key must not be able to create its own replacement.
+func RequireSession() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if c.GetBool(ctxAPIKeyAuth) {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "session_required"})
+			return
+		}
 		c.Next()
 	}
 }

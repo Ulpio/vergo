@@ -138,7 +138,7 @@ func main() {
 			c.JSON(http.StatusOK, gin.H{"pong": true})
 		})
 
-		router.Register(api)
+		router.Register(api, cfg, database)
 	}
 
 	// Prometheus metrics server (separate port for scraping)
@@ -160,7 +160,7 @@ func main() {
 	}
 
 	// Webhook dispatcher (background goroutine)
-	whDispatcher := webhook.NewDispatcher(repo.New(database))
+	whDispatcher := webhook.NewDispatcher(repo.New(database), cfg.WebhookAllowPrivate)
 	whTicker := time.NewTicker(30 * time.Second)
 	go func() {
 		for range whTicker.C {

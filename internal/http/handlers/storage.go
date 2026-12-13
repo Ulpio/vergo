@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -22,6 +23,28 @@ type StorageHandler struct {
 
 func NewStorageHandler(s3c *s3store.S3, fs file.Service) *StorageHandler {
 	return &StorageHandler{s3: s3c, fs: fs}
+}
+
+// object resolves the bucket and key a request may touch. Every object lives in
+// the configured bucket under org/<org id>/; a key without that prefix is
+// placed in the caller's own folder. It answers the request when it fails.
+func (h *StorageHandler) object(c *gin.Context, bucket, key string) (string, string, bool) {
+	orgID, _ := middleware.OrgID(c)
+	uid, _ := middleware.UserID(c)
+	if bucket != "" && bucket != h.s3.DefaultBucket {
+		c.JSON(http.StatusForbidden, gin.H{"error": "bucket_not_allowed"})
+		return "", "", false
+	}
+	root := "org/" + orgID + "/"
+	inOtherOrg := strings.HasPrefix(key, "org/") && !strings.HasPrefix(key, root)
+	if orgID == "" || uid == "" || inOtherOrg || slices.Contains(strings.Split(key, "/"), "..") {
+		c.JSON(http.StatusForbidden, gin.H{"error": "key_not_allowed"})
+		return "", "", false
+	}
+	if !strings.HasPrefix(key, root) {
+		key = fmt.Sprintf("%susers/%s/%s", root, uid, strings.TrimLeft(key, "/"))
+	}
+	return h.s3.DefaultBucket, key, true
 }
 
 // ---------- Presign (PUT) ----------
@@ -52,12 +75,16 @@ func (h *StorageHandler) PresignPut(c *gin.Context) {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "invalid_payload"})
 		return
 	}
-	url, headers, err := h.s3.PresignPut(c.Request.Context(), in.Bucket, in.Key, in.ContentType, in.ExpiresSec)
+	bucket, key, ok := h.object(c, in.Bucket, in.Key)
+	if !ok {
+		return
+	}
+	url, headers, err := h.s3.PresignPut(c.Request.Context(), bucket, key, in.ContentType, in.ExpiresSec)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "presign_failed", "detail": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"method": "PUT", "url": url, "headers": headers})
+	c.JSON(http.StatusOK, gin.H{"method": "PUT", "url": url, "headers": headers, "key": key})
 }
 
 // ---------- Presign (GET) ----------
@@ -87,7 +114,11 @@ func (h *StorageHandler) PresignGet(c *gin.Context) {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "invalid_payload"})
 		return
 	}
-	url, err := h.s3.PresignGet(c.Request.Context(), in.Bucket, in.Key, in.ExpiresSec)
+	bucket, key, ok := h.object(c, in.Bucket, in.Key)
+	if !ok {
+		return
+	}
+	url, err := h.s3.PresignGet(c.Request.Context(), bucket, key, in.ExpiresSec)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "presign_failed", "detail": err.Error()})
 		return
@@ -157,12 +188,12 @@ func (h *StorageHandler) CreateFile(c *gin.Context) {
 		}
 	}
 
-	key := in.Key
-	if !strings.HasPrefix(key, "org/") {
-		key = fmt.Sprintf("org/%s/users/%s/%s", orgID, uid, strings.TrimLeft(in.Key, "/"))
+	bucket, key, ok := h.object(c, in.Bucket, in.Key)
+	if !ok {
+		return
 	}
 
-	f, err := h.fs.Create(orgID, uid, in.Bucket, key, in.SizeBytes, in.ContentType, in.Metadata)
+	f, err := h.fs.Create(orgID, uid, bucket, key, in.SizeBytes, in.ContentType, in.Metadata)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "create_failed"})
 		return

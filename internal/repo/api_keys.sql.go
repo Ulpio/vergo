@@ -132,19 +132,26 @@ func (q *Queries) ListAPIKeysByOrg(ctx context.Context, orgID string) ([]ListAPI
 	return items, nil
 }
 
-const revokeAPIKey = `-- name: RevokeAPIKey :exec
+const revokeAPIKey = `-- name: RevokeAPIKey :execresult
 UPDATE api_keys SET revoked_at = now()
 WHERE id = $1 AND org_id = $2 AND revoked_at IS NULL
+  AND (created_by = $3 OR $4::BOOLEAN)
 `
 
 type RevokeAPIKeyParams struct {
-	ID    string `json:"id"`
-	OrgID string `json:"org_id"`
+	ID         string `json:"id"`
+	OrgID      string `json:"org_id"`
+	UserID     string `json:"user_id"`
+	AnyCreator bool   `json:"any_creator"`
 }
 
-func (q *Queries) RevokeAPIKey(ctx context.Context, arg RevokeAPIKeyParams) error {
-	_, err := q.db.ExecContext(ctx, revokeAPIKey, arg.ID, arg.OrgID)
-	return err
+func (q *Queries) RevokeAPIKey(ctx context.Context, arg RevokeAPIKeyParams) (sql.Result, error) {
+	return q.db.ExecContext(ctx, revokeAPIKey,
+		arg.ID,
+		arg.OrgID,
+		arg.UserID,
+		arg.AnyCreator,
+	)
 }
 
 const touchAPIKeyLastUsed = `-- name: TouchAPIKeyLastUsed :exec

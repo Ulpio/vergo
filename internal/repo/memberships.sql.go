@@ -10,7 +10,7 @@ import (
 	"database/sql"
 )
 
-const deleteMember = `-- name: DeleteMember :exec
+const deleteMember = `-- name: DeleteMember :execresult
 DELETE FROM memberships
 WHERE org_id = $1 AND user_id = $2
 `
@@ -20,9 +20,8 @@ type DeleteMemberParams struct {
 	UserID string `json:"user_id"`
 }
 
-func (q *Queries) DeleteMember(ctx context.Context, arg DeleteMemberParams) error {
-	_, err := q.db.ExecContext(ctx, deleteMember, arg.OrgID, arg.UserID)
-	return err
+func (q *Queries) DeleteMember(ctx context.Context, arg DeleteMemberParams) (sql.Result, error) {
+	return q.db.ExecContext(ctx, deleteMember, arg.OrgID, arg.UserID)
 }
 
 const getMemberRole = `-- name: GetMemberRole :one

@@ -61,6 +61,7 @@ type PresignPutResponse struct {
 	Method  string            `json:"method" example:"PUT"`
 	URL     string            `json:"url" example:"https://s3.amazonaws.com/bucket/key?..."`
 	Headers map[string]string `json:"headers"`
+	Key     string            `json:"key" example:"org/{org_id}/users/{user_id}/report.pdf"`
 }
 
 // PresignGetResponse is the presigned GET URL response.

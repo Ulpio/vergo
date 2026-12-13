@@ -7,6 +7,7 @@ import (
 
 	"github.com/Ulpio/vergo/internal/domain/audit"
 	"github.com/Ulpio/vergo/internal/domain/project"
+	"github.com/Ulpio/vergo/internal/domain/webhook"
 	"github.com/Ulpio/vergo/internal/http/middleware"
 	"github.com/gin-gonic/gin"
 )
@@ -14,10 +15,11 @@ import (
 type ProjectsHandler struct {
 	ps project.Service
 	as audit.Service
+	ws webhook.Service
 }
 
-func NewProjectsHandler(ps project.Service, as audit.Service) *ProjectsHandler {
-	return &ProjectsHandler{ps: ps, as: as}
+func NewProjectsHandler(ps project.Service, as audit.Service, ws webhook.Service) *ProjectsHandler {
+	return &ProjectsHandler{ps: ps, as: as, ws: ws}
 }
 
 // List returns all projects in the organization.
@@ -91,6 +93,7 @@ func (h *ProjectsHandler) Create(c *gin.Context) {
 		Entity: "project", EntityID: p.ID, Timestamp: time.Now(),
 		Metadata: audit.Metadata{After: after},
 	})
+	emit(h.ws, orgID, "project.created", after)
 	c.JSON(http.StatusCreated, p)
 }
 
@@ -165,6 +168,7 @@ func (h *ProjectsHandler) Update(c *gin.Context) {
 		Entity: "project", EntityID: id, Timestamp: time.Now(),
 		Metadata: audit.Metadata{Before: before, After: after},
 	})
+	emit(h.ws, orgID, "project.updated", after)
 
 	c.JSON(http.StatusOK, p)
 }
@@ -203,5 +207,6 @@ func (h *ProjectsHandler) Delete(c *gin.Context) {
 		Entity: "project", EntityID: id, Timestamp: time.Now(),
 		Metadata: audit.Metadata{Before: before},
 	})
+	emit(h.ws, orgID, "project.deleted", before)
 	c.Status(http.StatusNoContent)
 }

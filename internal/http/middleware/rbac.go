@@ -14,6 +14,9 @@ var roleOrder = map[string]int{
 	"owner":  3,
 }
 
+// Role returns the caller's role in the current organization.
+func Role(c *gin.Context) string { return c.GetString(ctxRole) }
+
 func RequireRole(minRole string) gin.HandlerFunc {
 	min := roleOrder[minRole]
 	return func(c *gin.Context) {

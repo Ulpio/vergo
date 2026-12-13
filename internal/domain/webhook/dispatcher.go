@@ -16,10 +16,10 @@ type Dispatcher struct {
 	client *http.Client
 }
 
-func NewDispatcher(q *repo.Queries) *Dispatcher {
+func NewDispatcher(q *repo.Queries, allowPrivate bool) *Dispatcher {
 	return &Dispatcher{
 		q:      q,
-		client: &http.Client{Timeout: 10 * time.Second},
+		client: newClient(allowPrivate),
 	}
 }
 

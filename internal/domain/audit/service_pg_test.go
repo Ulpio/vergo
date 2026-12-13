@@ -52,14 +52,16 @@ func TestPGService_ListFilters(t *testing.T) {
 
 	// Record multiple events
 	for _, action := range []string{"org.created", "project.created", "project.deleted"} {
-		svc.Record(audit.Event{
+		if err := svc.Record(audit.Event{
 			OrgID:     "org-filter",
 			ActorID:   "user-1",
 			Action:    action,
 			Entity:    "project",
 			EntityID:  "proj-1",
 			Timestamp: time.Now(),
-		})
+		}); err != nil {
+			t.Fatalf("Record: %v", err)
+		}
 	}
 
 	// Filter by action
@@ -82,14 +84,16 @@ func TestPGService_ListPagination(t *testing.T) {
 	svc := audit.NewPostgresService(db, repo.New(db))
 
 	for i := 0; i < 5; i++ {
-		svc.Record(audit.Event{
+		if err := svc.Record(audit.Event{
 			OrgID:     "org-page",
 			ActorID:   "user-1",
 			Action:    "test.action",
 			Entity:    "test",
 			EntityID:  "ent-1",
 			Timestamp: time.Now(),
-		})
+		}); err != nil {
+			t.Fatalf("Record: %v", err)
+		}
 	}
 
 	page1, _ := svc.List(audit.ListParams{OrgID: "org-page", Limit: 2, Offset: 0})
@@ -110,7 +114,7 @@ func TestPGService_MetadataRoundTrip(t *testing.T) {
 	before := json.RawMessage(`{"role":"member"}`)
 	after := json.RawMessage(`{"role":"admin"}`)
 
-	svc.Record(audit.Event{
+	if err := svc.Record(audit.Event{
 		OrgID:     "org-meta",
 		ActorID:   "user-1",
 		Action:    "member.updated",
@@ -118,7 +122,9 @@ func TestPGService_MetadataRoundTrip(t *testing.T) {
 		EntityID:  "mem-1",
 		Timestamp: time.Now(),
 		Metadata:  audit.Metadata{Before: before, After: after},
-	})
+	}); err != nil {
+		t.Fatalf("Record: %v", err)
+	}
 
 	events, _ := svc.List(audit.ListParams{OrgID: "org-meta", Limit: 1})
 	if len(events) == 0 {

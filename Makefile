@@ -31,7 +31,7 @@ test-cover: ## Run tests with coverage report
 	@rm -f coverage.out
 
 test-integration: ## Run integration tests (requires Docker)
-	go test ./tests/integration/... -v -count=1 -tags=integration
+	go test ./... -count=1 -tags=integration
 
 test-fuzz: ## Run fuzz tests for 30s
 	go test ./internal/http/middleware/... -fuzz=. -fuzztime=30s
