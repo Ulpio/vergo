@@ -1,7 +1,7 @@
 
 # Vergo
 
-**Production-ready multi-tenant SaaS backend in Go.**
+**Multi-tenant SaaS backend starter in Go.**
 
 [![CI](https://github.com/Ulpio/vergo/actions/workflows/ci.yml/badge.svg)](https://github.com/Ulpio/vergo/actions/workflows/ci.yml)
 [![CD](https://github.com/Ulpio/vergo/actions/workflows/cd.yml/badge.svg)](https://github.com/Ulpio/vergo/actions/workflows/cd.yml)
@@ -24,7 +24,7 @@ Vergo provides the backend foundation for any multi-tenant B2B SaaS. Fork it, ad
 - **API-first product** — full Swagger docs, API key auth, webhook delivery with retries
 - **Marketplace / Platform** — Stripe subscriptions, usage tracking, feature gating per plan
 
-Every feature is production-grade: hashed tokens, HMAC-signed webhooks, structured logs, distributed tracing, fuzz-tested auth. Not a tutorial project.
+Tokens are stored hashed, webhooks are HMAC-signed, and tenant isolation is covered by integration tests that run against a real PostgreSQL in CI. See [Before you go live](#before-you-go-live) for what is left to you.
 
 ---
 
@@ -63,10 +63,10 @@ Client ──> Gin Router ──> Middleware Chain ──> Handlers ──> Doma
 | **Auth** | Signup, login, refresh token rotation, forgot/reset password, logout, logout-all |
 | **Multi-tenant** | Organizations, memberships (owner/admin/member), tenant middleware via `X-Org-ID` |
 | **RBAC** | Role-based access control per organization with `RequireRole` middleware |
-| **API Keys** | Programmatic access with `sk_...` tokens (SHA-256 hashed, optional expiry) |
-| **Billing** | Stripe Checkout, subscriptions, webhook handler, plan gating (`free`/`pro`/`enterprise`) |
-| **Webhooks** | CRUD endpoints, HMAC-SHA256 signing, dispatcher with exponential backoff (5 retries) |
-| **Storage** | S3-compatible presigned uploads/downloads with file metadata tracking |
+| **API Keys** | Programmatic access with `sk_...` tokens (SHA-256 hashed, optional expiry). A key is bound to one organization and has member rights at most |
+| **Billing** | Stripe Checkout, subscriptions, webhook handler, `RequirePlan` middleware to gate your own routes (`free`/`pro`/`enterprise`) |
+| **Webhooks** | CRUD endpoints, HMAC-SHA256 signing, dispatcher with exponential backoff (5 attempts). Events: `project.created/updated/deleted`, `member.added/updated/removed` |
+| **Storage** | S3-compatible presigned uploads/downloads, limited to the `org/<id>/` folder of the configured bucket |
 | **Audit** | Immutable audit log with actor, action, entity, metadata, and filterable queries |
 | **Data Layer** | PostgreSQL + sqlc type-safe generated queries across 11 migrations |
 | **Observability** | OpenTelemetry (traces + metrics), structured logging (slog), Jaeger, Prometheus |
@@ -101,14 +101,12 @@ TOKEN=$(curl -s localhost:8080/v1/auth/login \
   -H 'Content-Type: application/json' \
   -d '{"email":"demo@example.com","password":"secret123"}' | jq -r .access_token)
 
-curl -s localhost:8080/v1/orgs \
+ORG_ID=$(curl -s localhost:8080/v1/orgs \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
-  -d '{"name":"Acme Corp"}' | jq .
+  -d '{"name":"Acme Corp"}' | jq -r .id)
 
-# Create a project (with org context)
-ORG_ID=$(curl -s localhost:8080/v1/context \
-  -H "Authorization: Bearer $TOKEN" | jq -r .org_id)
+# Create a project in it
 
 curl -s localhost:8080/v1/projects \
   -H "Authorization: Bearer $TOKEN" \
@@ -159,7 +157,7 @@ Full interactive docs available at `/swagger/index.html` when running locally.
 | POST | `/v1/billing/webhook` | Stripe webhook (signature verified) |
 | GET | `/healthz` | Health check |
 
-### Authenticated (Bearer JWT or API Key)
+### Authenticated (Bearer JWT)
 
 | Method | Path | Description |
 |--------|------|-------------|
@@ -169,7 +167,7 @@ Full interactive docs available at `/swagger/index.html` when running locally.
 | POST | `/v1/orgs` | Create organization |
 | GET | `/v1/orgs/:id` | Get organization |
 
-### Tenant-scoped (requires org context)
+### Tenant-scoped (Bearer JWT with org context, or API key)
 
 | Method | Path | Minimum Role | Description |
 |--------|------|-------------|-------------|
@@ -243,6 +241,7 @@ All configuration via environment variables. Copy `.env.example` to `.env` and a
 make help              # Show all targets
 make dev               # Hot-reload with air
 make test              # Unit tests
+make test-integration  # Unit + integration tests (requires Docker)
 make test-fuzz         # Fuzz tests (JWT + RBAC)
 make lint              # golangci-lint
 make check             # vet + lint + test (CI equivalent)
@@ -253,6 +252,15 @@ make docker-reset      # Reset database (drop volumes)
 make migrate-up        # Run pending migrations
 make migrate-create NAME=xyz  # Create new migration
 ```
+
+---
+
+## Before you go live
+
+- **Email**: password reset issues tokens but has no sender. Outside `APP_ENV=dev` the token is not logged, so wire one in `ForgotPassword`.
+- **Secrets**: set `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET`; the defaults are for development.
+- **Plan limits**: `/v1/billing/usage` reports them, but nothing enforces them yet. Use `RequirePlan` or check them in your handlers.
+- **Webhook URLs**: members choose the destination. Restrict outbound traffic to private addresses in your network.
 
 ---
 

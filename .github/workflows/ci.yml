@@ -48,8 +48,8 @@ jobs:
       - name: Vet
         run: go vet ./...
 
-      - name: Test
-        run: go test ./... -count=1
+      - name: Test (unit and integration, PostgreSQL via testcontainers)
+        run: go test ./... -count=1 -tags=integration
 
   lint:
     name: Lint
@@ -68,7 +68,7 @@ jobs:
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v7
         with:
-          version: latest
+          version: v2.16.0
 
   lint-sql:
     name: Lint SQL Migrations
@@ -84,7 +84,7 @@ jobs:
           python-version: '3.12'
 
       - name: Install sqlfluff
-        run: pip install sqlfluff
+        run: pip install sqlfluff==4.1.0
 
       - name: Lint migrations
         run: sqlfluff lint db/migrations/ --dialect postgres
@@ -114,7 +114,7 @@ jobs:
             ${{ runner.os }}-go-
 
       - name: Install swag
-        run: go install github.com/swaggo/swag/cmd/swag@latest
+        run: go install github.com/swaggo/swag/cmd/swag@v1.16.6
 
       - name: Check Swagger docs are up-to-date
         run: |
@@ -146,7 +146,7 @@ jobs:
             ${{ runner.os }}-go-
 
       - name: Install sqlc
-        run: go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
+        run: go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.30.0
 
       - name: Check sqlc code is up-to-date
         run: |
