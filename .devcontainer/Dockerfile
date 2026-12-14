@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/devcontainers/go:1-1.25-bookworm
+FROM mcr.microsoft.com/devcontainers/go:2-1.26-bookworm
 
 # Go tools used by the project
 RUN go install github.com/air-verse/air@latest \
