@@ -6,7 +6,7 @@
 [![CI](https://github.com/Ulpio/vergo/actions/workflows/ci.yml/badge.svg)](https://github.com/Ulpio/vergo/actions/workflows/ci.yml)
 [![CD](https://github.com/Ulpio/vergo/actions/workflows/cd.yml/badge.svg)](https://github.com/Ulpio/vergo/actions/workflows/cd.yml)
 [![CodeQL](https://github.com/Ulpio/vergo/actions/workflows/codeql.yml/badge.svg)](https://github.com/Ulpio/vergo/actions/workflows/codeql.yml)
-[![Go](https://img.shields.io/badge/Go-1.25-00ADD8?logo=go&logoColor=white)](https://go.dev)
+[![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)](https://go.dev)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 
 Vergo is a complete SaaS backend that handles the infrastructure every B2B application needs — authentication, organizations, billing, webhooks, storage, and observability — so you can focus on your product's domain logic.
@@ -124,7 +124,7 @@ Open in VS Code / Cursor with everything pre-installed:
 1. Install [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) extension
 2. **Ctrl+Shift+P** > *"Dev Containers: Reopen in Container"*
 
-Includes: Go 1.25, PostgreSQL 16, migrate, golangci-lint, swag, air, sqlfluff.
+Includes: Go 1.26, PostgreSQL 16, migrate, golangci-lint, swag, air, sqlfluff.
 
 ### Docker (Production)
 
@@ -268,7 +268,7 @@ make migrate-create NAME=xyz  # Create new migration
 
 | Layer | Technology |
 |-------|-----------|
-| Language | Go 1.25 |
+| Language | Go 1.26 |
 | HTTP | Gin |
 | Database | PostgreSQL 16 |
 | Query generation | sqlc |
